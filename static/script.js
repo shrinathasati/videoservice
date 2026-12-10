@@ -8,6 +8,9 @@
 
   let currentJobId = null;
   let pollTimer = null;
+  let pollStarted = 0;
+  let pollFailures = 0;
+  const MAX_WAIT_MS = 8 * 60 * 1000; // give up after 8 minutes
 
   function setState(state, label) {
     btn.dataset.state = state;
@@ -56,18 +59,35 @@
     }
 
     currentJobId = data.job_id;
-    pollTimer = setInterval(() => pollStatus(currentJobId), 2000);
+    pollStarted = Date.now();
+    pollFailures = 0;
+    clearInterval(pollTimer);
+    pollTimer = setInterval(() => pollStatus(currentJobId), 1500);
   }
 
   async function pollStatus(jobId) {
     if (jobId !== currentJobId) return;
 
+    if (Date.now() - pollStarted > MAX_WAIT_MS) {
+      clearInterval(pollTimer);
+      setMessage("This is taking too long. Please try again.", "error");
+      resetToIdle();
+      return;
+    }
+
     let res, data;
     try {
-      res = await fetch(`/api/status/${jobId}`);
+      res = await fetch(`/api/status/${jobId}`, { cache: "no-store" });
       data = await res.json();
+      pollFailures = 0;
     } catch (err) {
-      return; // transient network hiccup, keep polling
+      // transient hiccup (e.g. Render waking up) - give up only after ~1 minute
+      if (++pollFailures > 40) {
+        clearInterval(pollTimer);
+        setMessage("Lost connection to the server. Please try again.", "error");
+        resetToIdle();
+      }
+      return;
     }
 
     if (data.status === "done") {
@@ -79,8 +99,11 @@
       clearInterval(pollTimer);
       setMessage(data.error || "Couldn't process that link.", "error");
       resetToIdle();
+    } else if (data.status === "queued") {
+      setMessage("Waiting for a free slot - other downloads are running...");
+    } else {
+      setMessage("Downloading and preparing your MP4...");
     }
-    // status === "processing" -> keep polling silently
   }
 
   form.addEventListener("submit", (e) => {

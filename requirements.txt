@@ -1,4 +1,4 @@
-flask
-yt-dlp
-nodeenv
-bgutil-ytdlp-pot-provider
+flask>=3.0
+gunicorn>=23.0
+yt-dlp[default]>=2026.12.6
+bgutil-ytdlp-pot-provider>=2.0.2

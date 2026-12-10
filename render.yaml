@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: videoservice
+    runtime: python
+    plan: free
+    buildCommand: bash build.sh
+    startCommand: bash start.sh
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.1"
+      - key: NODE_VERSION
+        value: "22"
+      - key: PROXY_URLS          # set the real value in the Render dashboard
+        sync: false
+      - key: MAX_CONCURRENT_DOWNLOADS
+        value: "2"

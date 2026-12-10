@@ -11,33 +11,47 @@ as an MP4 file.
 3. Once it's ready, the button turns into **Download** — press it again to
    save the MP4 to your device.
 
+## Deploy on Render
+
+| Setting | Value |
+|---|---|
+| Build Command | `bash build.sh` |
+| Start Command | `bash start.sh` |
+| Health Check Path | `/healthz` |
+
+**Environment variables**
+
+| Key | Example | Notes |
+|---|---|---|
+| `PROXY_URLS` | `http://user:pass@1.2.3.4:6014` | Comma-separate several proxies for automatic failover. Residential proxies work far better than datacenter ones. |
+| `NODE_VERSION` | `22` | Fixes the "node-26.10.0 does not exist" build warning. |
+| `MAX_CONCURRENT_DOWNLOADS` | `2` | Keep at 1–2 on the free 512 MB plan. |
+| `MAX_HEIGHT` | `1080` | Lower (e.g. 720) for faster downloads. |
+
+**Secret file** `cookies.txt` (Render → Environment → Secret Files). Export it like this
+so YouTube doesn't rotate it after a few hours:
+
+1. Open a **new private/incognito window** and sign in to YouTube (a spare account is best).
+2. In that same tab open `https://www.youtube.com/robots.txt`.
+3. Export cookies for youtube.com with the "Get cookies.txt LOCALLY" extension.
+4. **Close the private window without browsing anything else.** Upload the file as the secret.
+
+The app filters the file down to YouTube cookies, notices when they expire (they stop being
+sent automatically, and `/healthz` shows `"cookies_ok": false`), and picks up a newly uploaded
+secret without a restart.
+
+## How it stays up
+
+* Tries several YouTube player clients × proxies × with/without cookies until one works.
+* Runs the bgutil PO-token server and restarts it if it dies.
+* Updates yt-dlp on every cold start (the most common reason downloads stop working).
+* Concurrency limit, per-video de-duplication, a 30-minute cache, and a hard time limit per job.
+
 ## Run it locally
 
 ```bash
-# 1. Create a virtual environment (recommended)
-python3 -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
-
-# 2. Install dependencies
-pip install -r requirements.txt
-
-# 3. Start the server
-python app.py
+bash build.sh
+PORT=5000 bash start.sh
 ```
 
-Then open **http://localhost:5000** in your browser (or your phone, if it's
-on the same network — use your computer's local IP instead of `localhost`).
-
-## Notes
-
-- Requires `ffmpeg` on your system PATH so `yt-dlp` can merge video + audio
-  into a single MP4 (`brew install ffmpeg` on Mac, `apt install ffmpeg` on
-  Ubuntu/Debian, or download a build for Windows).
-- Downloaded files are stored temporarily in the `downloads/` folder and are
-  deleted automatically a few seconds after the download starts, and any file
-  older than 30 minutes is cleaned up on the next request.
-- Only download videos you own or have permission/rights to save — respect
-  YouTube's Terms of Service and copyright law in your region.
-- This is a simple single-user/demo setup (in-memory job tracking). For real
-  production use behind multiple users, you'd want a proper task queue
-  (e.g. Celery + Redis) instead of the in-memory dictionary.
+Requires `ffmpeg`, `node` and `git`. Only download videos you have the right to save.

@@ -1,2 +1,6 @@
 .venv
 cookies.txt
+downloads/
+bgutil-ytdlp-pot-provider/
+__pycache__/
+.env
